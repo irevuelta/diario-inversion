@@ -1,0 +1,18 @@
+{
+  "name": "Mi Diario de Inversión",
+  "short_name": "Mi Diario",
+  "description": "Diario sencillo de inversión: tesis, semáforo y reglas de venta de un solo vistazo.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#FAF8F3",
+  "theme_color": "#FAF8F3",
+  "lang": "es",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
