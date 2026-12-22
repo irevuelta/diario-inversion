@@ -1376,21 +1376,140 @@ html, body {
 .drawer-sc-pill strong { font-size: 14px; font-weight: 800; color: var(--navy); font-variant-numeric: tabular-nums; }
 .drawer-sc-pill small { font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; }
 
-.drawer-grid-3 {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 12px;
+.drawer-grid-3,
+.drawer-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+/* Human-friendly plain-Spanish summary banner */
+.human-card {
+  background: linear-gradient(135deg, #FFFDF7 0%, #FAF3E3 100%);
+  border: 1.5px solid #E7D29D;
+  border-left: 4px solid var(--gold);
+  border-radius: 12px;
+  padding: 13px 16px;
+  margin-bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.human-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.human-eyebrow {
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--gold);
+}
+.human-card-text {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.55;
+  color: var(--navy);
+  font-weight: 500;
+}
+
+/* Always-visible Semáforo row inside drawer */
+.drawer-col.col-checks {
+  margin-bottom: 12px;
+  border-left: 3.5px solid var(--gold);
+}
+.drawer-checks-inline {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Collapsible Forensic Details Block */
+.forensic-details {
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.forensic-summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 15px;
+  cursor: pointer;
+  background: var(--surface);
+  transition: background 0.14s;
+  user-select: none;
+}
+.forensic-summary::-webkit-details-marker { display: none; }
+.forensic-summary:hover { background: #FAF6EC; }
+.forensic-details[open] > .forensic-summary {
+  border-bottom: 1px solid var(--border);
+  background: #F6F1E5;
+}
+.forensic-summary-left {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.forensic-badge {
+  font-size: 10.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--navy);
+  color: #FAF8F3;
+  flex-shrink: 0;
+}
+.forensic-summary-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--navy);
+}
+.forensic-chev {
+  font-size: 13px;
+  color: var(--muted);
+  transition: transform 0.18s ease;
+  flex-shrink: 0;
+}
+.forensic-details[open] .forensic-chev {
+  transform: rotate(180deg);
+}
+.forensic-details > .drawer-rows {
+  padding: 12px;
+}
+.forensic-glossary-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 9px 14px;
+  border-top: 1px dashed var(--border);
+  background: rgba(255, 255, 255, 0.7);
 }
 
 .drawer-col {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 12px;
-  padding: 14px 15px;
+  padding: 14px 16px;
   display: flex;
   flex-direction: column;
   gap: 9px;
 }
+.drawer-col.col-desc { border-left: 3.5px solid var(--navy); }
+.drawer-col.col-buy { border-left: 3.5px solid var(--ok-fg); }
+.drawer-col.col-sell { border-left: 3.5px solid var(--bad-fg); }
 
 .drawer-col-head {
   display: flex;
@@ -1525,7 +1644,7 @@ html, body {
 
   .dt-drawer { padding: 18px 22px 20px; }
   .drawer-top-strip { grid-template-columns: minmax(280px, 1.2fr) minmax(300px, 1fr); gap: 18px; }
-  .drawer-grid-3 { grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .drawer-grid-3, .drawer-rows { gap: 12px; }
 }
 
 /* =========================================================
@@ -1890,4 +2009,96 @@ html, body {
     border-top: none;
     gap: 7px;
   }
+}
+
+/* =========================================================
+   Sistema Rules Grid & Glossary ("Traductor en cristiano")
+   ========================================================= */
+
+.rules-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+
+.glossary-head {
+  align-items: flex-start;
+}
+.glossary-search-wrap {
+  margin-bottom: 14px;
+  max-width: 480px;
+}
+.glossary-search {
+  padding-left: 16px;
+  padding-right: 16px;
+}
+
+.glossary-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+.glossary-item {
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: border-color 0.14s, background 0.14s;
+}
+.glossary-item:hover {
+  border-color: var(--gold-light);
+  background: #FFFDF7;
+}
+.glossary-item.hidden { display: none; }
+
+.gl-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.gl-code {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--navy);
+  color: #FAF8F3;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  flex-shrink: 0;
+}
+.gl-top strong {
+  font-size: 13.5px;
+  color: var(--navy);
+}
+.glossary-item p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--slate);
+}
+.glossary-item code {
+  background: var(--surface-warm);
+  color: var(--navy);
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+@media (min-width: 720px) {
+  .card-span-full { grid-column: 1 / -1; }
+  .rules-grid-2 { grid-template-columns: repeat(2, 1fr); gap: 16px 22px; }
+  .rule-item-wide { grid-column: 1 / -1; padding-top: 6px; border-top: 1px dashed var(--border); }
+  .glossary-grid { grid-template-columns: repeat(2, 1fr); gap: 12px; }
+}
+
+@media (min-width: 1140px) {
+  .glossary-grid { grid-template-columns: repeat(3, 1fr); }
 }

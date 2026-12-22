@@ -181,21 +181,21 @@
         <div id="journalList" class="journal-list"></div>
       </section>
 
-      <!-- VIEW 4: SISTEMA & SYNC -->
+      <!-- VIEW 5: SISTEMA & SYNC -->
       <section id="view-sistema" class="view" aria-label="Sistema y sincronización">
         <div class="system-grid">
           <!-- Rules Card -->
-          <article class="card">
+          <article class="card card-span-full">
             <div class="card-head">
               <h3>Mis reglas de oro</h3>
               <span class="badge badge-gold">Innegociables</span>
             </div>
-            <div class="rules-list">
+            <div class="rules-list rules-grid-2">
               <div class="rule-item">
                 <span class="rule-num">1</span>
                 <div>
                   <strong>Solo compro si entiendo el negocio y está por debajo del Valor Base</strong>
-                  <p class="muted">Con más margen de seguridad cuanto más incierto sea el crecimiento (ej. +20% a +40% en alto crecimiento o China).</p>
+                  <p class="muted">Con más margen de seguridad cuanto más incierto sea el crecimiento (p. ej. +20 % a +40 % en alto crecimiento o mercados emergentes).</p>
                 </div>
               </div>
               <div class="rule-item">
@@ -203,20 +203,103 @@
                 <div>
                   <strong>Solo vendo por uno de estos tres motivos:</strong>
                   <ul class="clean-list">
-                    <li>La razón por la que compré se ha roto (3–4 trimestres o un año completo).</li>
-                    <li>Aparece algo claramente mejor por el mismo o menor riesgo.</li>
-                    <li>El precio supera el escenario optimista (ya no me da el 10% anual).</li>
+                    <li><strong>Regla 1 · Tesis rota:</strong> la razón por la que compré se ha roto (confirmado en resultados, nunca por ruido de un trimestre).</li>
+                    <li><strong>Regla 2 · Mejor opción:</strong> aparece una alternativa claramente superior a igual o menor riesgo — mínimo <strong>+2,5 / +3,0 puntos extra de TIR anual esperada después de impuestos</strong>.</li>
+                    <li><strong>Regla 3 · Supera el Optimista:</strong> el precio supera el escenario bueno (ya no ofrece el 10 % anual).</li>
                   </ul>
                 </div>
               </div>
               <div class="rule-item">
                 <span class="rule-num">3</span>
                 <div>
-                  <strong>Que caiga un 20% no es motivo para vender. Que suba un 50% tampoco.</strong>
-                  <p class="muted">El precio medio de compra no decide si una acción está cara o barata hoy.</p>
+                  <strong>Sin anclaje al precio de compra</strong>
+                  <p class="muted">Que caiga un 20 % no es motivo para vender. Que suba un 50 % tampoco. El precio medio de compra no decide si una acción está cara o barata hoy.</p>
+                </div>
+              </div>
+              <div class="rule-item">
+                <span class="rule-num">4</span>
+                <div>
+                  <strong>Techos de peso (prohíben ampliar, nunca obligan a vender)</strong>
+                  <ul class="clean-list">
+                    <li><strong>Empresa individual:</strong> máx. <strong>15 %</strong> de la cuenta de acciones (o <strong>3 %</strong> del patrimonio total).</li>
+                    <li><strong>Bloque geográfico (p. ej. China):</strong> máx. <strong>25 %</strong> de la cuenta (o <strong>5 %</strong> del patrimonio).</li>
+                    <li><strong>Bloque sectorial (p. ej. Tecnología EE. UU.):</strong> máx. <strong>35 %</strong> de la cuenta (o <strong>6 %</strong> del patrimonio).</li>
+                  </ul>
+                </div>
+              </div>
+              <div class="rule-item rule-item-wide">
+                <span class="rule-num">5</span>
+                <div>
+                  <strong>Núcleo indexado (80–85 %) frente a cuenta satélite (15–20 % máximo)</strong>
+                  <p class="muted">La cartera de acciones individuales es un satélite controlado sobre el patrimonio total; el núcleo principal permanece en gestión pasiva indexada y ahorro fiscal a largo plazo en piloto automático.</p>
                 </div>
               </div>
             </div>
+          </article>
+
+          <!-- Glossary Card ("Traductor en cristiano") -->
+          <article class="card card-span-full" id="glossaryCard">
+            <div class="card-head glossary-head">
+              <div>
+                <h3>Traductor en cristiano · Diccionario rápido</h3>
+                <p class="muted small">Las 12 siglas que aparecen en las fichas forenses, explicadas con lenguaje de calle.</p>
+              </div>
+              <span class="badge badge-ok">Sin jerga</span>
+            </div>
+            <div class="glossary-search-wrap">
+              <input type="search" id="glossarySearch" class="search-input glossary-search" placeholder="Buscar sigla o concepto (ej. SBC, leases, float, DSO, CapEx…)" autocomplete="off" />
+            </div>
+            <div class="glossary-grid" id="glossaryGrid">
+              <div class="glossary-item">
+                <div class="gl-top"><span class="gl-code">OCF</span><strong>Flujo de caja operativo</strong></div>
+                <p>El dinero <strong>real</strong> que entra en la caja registradora por vender sus productos, antes de comprar fábricas o servidores. A diferencia del beneficio contable, cuesta mucho maquillar la caja.</p>
+              </div>
+              <div class="glossary-item">
+                <div class="gl-top"><span class="gl-code">CapEx</span><strong>Inversión en activos fijos</strong></div>
+                <p>El dinero que la empresa tiene que gastar en abrir tiendas nuevas, construir almacenes o comprar servidores/GPUs para seguir operando y creciendo.</p>
+              </div>
+              <div class="glossary-item">
+                <div class="gl-top"><span class="gl-code">FCF</span><strong>Caja libre (Free Cash Flow)</strong></div>
+                <p><code>OCF − CapEx</code>. El dinero que <strong>de verdad sobra</strong> al final del año tras mantener e invertir en el negocio, disponible para dividendos, recompras o ahorrar.</p>
+              </div>
+              <div class="glossary-item">
+                <div class="gl-top"><span class="gl-code">SBC</span><strong>Pago en acciones a empleados</strong></div>
+                <p>Sueldos que la empresa paga imprimiendo acciones nuevas en vez de billetes. No sale de la cuenta bancaria, pero trocea tu porción de la tarta — por eso siempre lo restamos.</p>
+              </div>
+              <div class="glossary-item">
+                <div class="gl-top"><span class="gl-code">OE</span><strong>Dinero del dueño (Owner Earnings)</strong></div>
+                <p><code>FCF − SBC</code> (ajustado si hay trampas puntuales). Es el dinero limpio que realmente queda para ti como dueño, y la cifra con la que calculamos los 3 escenarios.</p>
+              </div>
+              <div class="glossary-item">
+                <div class="gl-top"><span class="gl-code">D&amp;A</span><strong>Amortización y depreciación</strong></div>
+                <p>El desgaste contable de edificios, tiendas o servidores comprados en años anteriores. Si hoy gastan una fortuna en chips de IA, la D&amp;A subirá fuerte en 2–4 años y bajará el beneficio publicado.</p>
+              </div>
+              <div class="glossary-item">
+                <div class="gl-top"><span class="gl-code">Leases</span><strong>Arrendamientos financieros (Finance Leases)</strong></div>
+                <p>Alquilar centros de datos con contratos largos que en la práctica equivalen a comprarlos a plazos. Aunque no aparezcan como «deuda bancaria», económicamente <strong>sí son deuda real</strong>.</p>
+              </div>
+              <div class="glossary-item">
+                <div class="gl-top"><span class="gl-code">Float</span><strong>Dinero de clientes en tránsito</strong></div>
+                <p>Dinero que está temporalmente en el banco de la empresa, pero <strong>no es suyo</strong> (p. ej. reservas ya cobradas al cliente que aún hay que transferir al hotel). Nunca se cuenta como caja propia.</p>
+              </div>
+              <div class="glossary-item">
+                <div class="gl-top"><span class="gl-code">DSO</span><strong>Días pendientes de cobro</strong></div>
+                <p>Cuántos días tarda de media un cliente en pagar sus facturas. Si sube demasiado (p. ej. &gt; 80 días en un gran cliente), avisa de posibles retrasos o tensiones de cobro.</p>
+              </div>
+              <div class="glossary-item">
+                <div class="gl-top"><span class="gl-code">RPO / cRPO</span><strong>Cartera contratada</strong></div>
+                <p>Contratos ya firmados con clientes que aún no se han facturado ni cobrado (<code>cRPO</code> = lo previsto para los próximos 12 meses). Mide la visibilidad futura en software y nube.</p>
+              </div>
+              <div class="glossary-item">
+                <div class="gl-top"><span class="gl-code">ROIC</span><strong>Rentabilidad del capital invertido</strong></div>
+                <p>Cuántos euros de beneficio genera la empresa por cada 100 € metidos en su negocio. Si invierte miles de millones y el ROIC se hunde, significa que está invirtiendo mal.</p>
+              </div>
+              <div class="glossary-item">
+                <div class="gl-top"><span class="gl-code">TIR · gt</span><strong>Rentabilidad anual y perpetuidad</strong></div>
+                <p><strong>TIR</strong> es el rendimiento anual estimado si se cumple un escenario (ya incluye dividendos y recompras). <strong>gt</strong> (2,0 %) es el crecimiento prudente que asumimos a partir del año 10 para siempre.</p>
+              </div>
+            </div>
+            <p id="glossaryEmpty" class="muted small hidden" style="margin-top:10px;text-align:center;">No hay coincidencias para esa búsqueda.</p>
           </article>
 
           <!-- Quick IRR Calculator -->

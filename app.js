@@ -783,7 +783,7 @@
       else if (portfolioFilter !== 'all' && portfolioFilter !== 'deepbuy' && ev.filter !== portfolioFilter) return false;
       if (q) {
         const hay = [
-          p.ticker, p.name, p.sector, p.description,
+          p.ticker, p.name, p.sector, p.summary, p.description,
           ...(p.thesis || []), ...(p.antithesis || []), p.sellNote
         ].join(' ').toLowerCase();
         if (!hay.includes(q)) return false;
@@ -830,6 +830,7 @@
 
     const checks = pos.checks || [];
     const hasRedCheck = checks.some(c => c.status === 'bad');
+    const warnCount = checks.filter(c => c.status === 'warn').length;
     const checksHtml = checks.map((c, idx) => {
       const stLabel = c.status === 'ok' ? 'OK' : c.status === 'warn' ? 'VIGILAR' : 'ROTA';
       return `
@@ -843,6 +844,14 @@
         </div>`;
     }).join('');
 
+    const hasSummary = Boolean(pos.summary && pos.summary.trim());
+    const metaChipsHtml = `
+      <div class="drawer-meta-chips">
+        <span class="meta-chip"><strong>${fmtNum(pos.shares, pos.shares % 1 === 0 ? 0 : 2)}</strong> acc. · Medio <strong>${fmtMoney(pos.avgPrice, pos.currency)}</strong></span>
+        <span class="meta-chip">Valor <strong>${fmtNum(valEur, 0)} €</strong> (${fmtNum(wAcct, 1)}% cta · ${fmtNum(wTot, 1)}% tot)</span>
+        <span class="meta-chip">G/P <strong class="${pnlEur >= 0 ? 'text-ok' : 'text-bad'}">${pnlEur >= 0 ? '+' : ''}${fmtNum(pnlEur, 0)} € (${fmtPct(pnlPct)})</strong></span>
+      </div>`;
+
     return `
       <div class="dt-drawer">
         ${!pos.outsideMethod ? `
@@ -852,45 +861,74 @@
           </div>
         ` : ''}
 
-        <div class="drawer-grid-3">
-          <div class="drawer-col col-desc">
-            <div class="drawer-col-head">
-              <h4>Descripción del negocio</h4>
+        ${hasSummary ? `
+          <div class="human-card">
+            <div class="human-card-head">
+              <span class="human-eyebrow">En cristiano · Lo esencial</span>
               <span class="muted small">${esc(pos.analysisDate || '—')}</span>
             </div>
-            <p class="drawer-desc-text">${esc(pos.description || `${pos.name} · ${pos.sector || 'Sin descripción todavía. Pulsa Editar ficha para añadirla.'}`)}</p>
-            <div class="drawer-meta-chips">
-              <span class="meta-chip"><strong>${fmtNum(pos.shares, pos.shares % 1 === 0 ? 0 : 2)}</strong> acc. · Medio <strong>${fmtMoney(pos.avgPrice, pos.currency)}</strong></span>
-              <span class="meta-chip">Valor <strong>${fmtNum(valEur, 0)} €</strong> (${fmtNum(wAcct, 1)}% cta · ${fmtNum(wTot, 1)}% tot)</span>
-              <span class="meta-chip">G/P <strong class="${pnlEur >= 0 ? 'text-ok' : 'text-bad'}">${pnlEur >= 0 ? '+' : ''}${fmtNum(pnlEur, 0)} € (${fmtPct(pnlPct)})</strong></span>
-            </div>
+            <p class="human-card-text">${esc(pos.summary)}</p>
+            ${metaChipsHtml}
           </div>
+        ` : ''}
 
-          <div class="drawer-col col-buy">
-            <div class="drawer-col-head">
-              <h4>Tesis de compra (Por qué la tengo)</h4>
-            </div>
-            <ul class="bullet-list">
-              ${(pos.thesis || []).map(t => `<li>${esc(t)}</li>`).join('') || '<li class="muted">Sin tesis escrita todavía.</li>'}
-            </ul>
+        <div class="drawer-col col-checks">
+          <div class="drawer-col-head">
+            <h4>Semáforo y reglas de venta</h4>
+            <span class="muted small">${hasRedCheck ? 'Hay alerta roja' : (warnCount ? `${warnCount} a vigilar` : 'Todo en verde')}</span>
           </div>
-
-          <div class="drawer-col col-sell">
-            <div class="drawer-col-head">
-              <h4>Tesis de venta y vigilancia</h4>
-            </div>
-            <ul class="bullet-list">
-              ${(pos.antithesis || []).map(t => `<li>${esc(t)}</li>`).join('') || '<li class="muted">Sin riesgos/antítesis anotados.</li>'}
-            </ul>
-            ${checksHtml ? `<div class="drawer-checks">${checksHtml}</div>` : ''}
-            <div class="drawer-sell-rules">
-              <span class="badge ${hasRedCheck ? 'badge-bad' : 'badge-ok'}">R1 Tesis: ${hasRedCheck ? 'REVISAR' : 'OK'}</span>
-              <button type="button" class="status-cycle ${pos.rule2Better ? 'bad' : 'ok'}" data-toggle-rule2-inline="${esc(pos.id)}" title="Toca para marcar si hay alternativa mejor">R2 Mejor opción: ${pos.rule2Better ? 'SÍ' : 'NO'}</button>
-              <span class="badge ${ev.rule3Triggered ? 'badge-bad' : 'badge-ok'}">R3 > Bueno: ${ev.rule3Triggered ? 'SÍ' : 'NO'}</span>
-            </div>
-            ${pos.sellNote ? `<p class="drawer-note"><strong>Plan:</strong> ${esc(pos.sellNote)}</p>` : ''}
+          ${checksHtml ? `<div class="drawer-checks-inline">${checksHtml}</div>` : '<p class="muted small" style="margin:0;">Sin indicadores configurados.</p>'}
+          <div class="drawer-sell-rules">
+            <span class="badge ${hasRedCheck ? 'badge-bad' : 'badge-ok'}">R1 Tesis: ${hasRedCheck ? 'REVISAR' : 'OK'}</span>
+            <button type="button" class="status-cycle ${pos.rule2Better ? 'bad' : 'ok'}" data-toggle-rule2-inline="${esc(pos.id)}" title="Toca para marcar si hay alternativa mejor">R2 Mejor opción: ${pos.rule2Better ? 'SÍ' : 'NO'}</button>
+            <span class="badge ${ev.rule3Triggered ? 'badge-bad' : 'badge-ok'}">R3 > Bueno: ${ev.rule3Triggered ? 'SÍ' : 'NO'}</span>
           </div>
         </div>
+
+        <details class="forensic-details" ${hasSummary ? '' : 'open'}>
+          <summary class="forensic-summary">
+            <div class="forensic-summary-left">
+              <span class="forensic-badge">Análisis forense</span>
+              <span class="forensic-summary-title">Descripción del negocio · Tesis de compra · Tesis de venta y plan</span>
+            </div>
+            <span class="forensic-chev">▾</span>
+          </summary>
+
+          <div class="drawer-rows">
+            <div class="drawer-col col-desc">
+              <div class="drawer-col-head">
+                <h4>1. Descripción del negocio y cifras clave</h4>
+                <span class="muted small">${esc(pos.analysisDate || '—')}</span>
+              </div>
+              <p class="drawer-desc-text">${esc(pos.description || `${pos.name} · ${pos.sector || 'Sin descripción todavía. Pulsa Editar ficha para añadirla.'}`)}</p>
+              ${!hasSummary ? metaChipsHtml : ''}
+            </div>
+
+            <div class="drawer-col col-buy">
+              <div class="drawer-col-head">
+                <h4>2. Tesis de compra (Por qué la tengo)</h4>
+              </div>
+              <ul class="bullet-list">
+                ${(pos.thesis || []).map(t => `<li>${esc(t)}</li>`).join('') || '<li class="muted">Sin tesis escrita todavía.</li>'}
+              </ul>
+            </div>
+
+            <div class="drawer-col col-sell">
+              <div class="drawer-col-head">
+                <h4>3. Tesis de venta, riesgos y plan</h4>
+              </div>
+              <ul class="bullet-list">
+                ${(pos.antithesis || []).map(t => `<li>${esc(t)}</li>`).join('') || '<li class="muted">Sin riesgos/antítesis anotados.</li>'}
+              </ul>
+              ${pos.sellNote ? `<p class="drawer-note"><strong>Plan:</strong> ${esc(pos.sellNote)}</p>` : ''}
+            </div>
+          </div>
+
+          <div class="forensic-glossary-bar">
+            <span class="muted small">¿Alguna sigla técnica (OCF, CapEx, SBC, DSO, Leases…)?</span>
+            <button type="button" class="btn btn-ghost btn-xs" data-open-glossary>Abrir Traductor en cristiano →</button>
+          </div>
+        </details>
 
         <div class="drawer-footer">
           <div class="btn-group">
@@ -949,7 +987,7 @@
             ? `<span class="text-warn">● ${warnCnt} a vigilar</span>`
             : `<span class="text-ok">● Semáforo OK</span>`;
         const overWeight = wAcct > (state.settings.maxWeightPct || 15);
-        const thesis1 = pos.description || (pos.thesis && pos.thesis[0]) || 'Toca para añadir tu tesis de inversión.';
+        const thesis1 = pos.summary || pos.description || (pos.thesis && pos.thesis[0]) || 'Toca para añadir tu tesis de inversión.';
 
         return `
           <article class="pos-card ${ev.cardClass}" data-open-pos="${esc(pos.id)}">
@@ -1127,7 +1165,7 @@
 
       if (q) {
         const hay = [
-          w.ticker, w.name, w.sector, w.description, w.note,
+          w.ticker, w.name, w.sector, w.summary, w.description, w.note,
           ...(w.buyThesis || []), ...(w.sellThesis || [])
         ].join(' ').toLowerCase();
         if (!hay.includes(q)) return false;
@@ -1160,6 +1198,12 @@
     const sellList = (w.sellThesis && w.sellThesis.length)
       ? w.sellThesis
       : [];
+    const hasSummary = Boolean(w.summary && w.summary.trim());
+    const metaChipsHtml = `
+      <div class="drawer-meta-chips">
+        <span class="meta-chip">Objetivo entrada: <strong>${w.targetBuy ? `≤ ${fmtMoney(w.targetBuy, w.currency)}` : 'Sin definir'}</strong></span>
+        <span class="meta-chip">Próx. resultados: <strong>${esc(w.nextReview || '—')}</strong></span>
+      </div>`;
 
     return `
       <div class="dt-drawer">
@@ -1168,37 +1212,60 @@
           ${renderScenarioPills(w)}
         </div>
 
-        <div class="drawer-grid-3">
-          <div class="drawer-col col-desc">
-            <div class="drawer-col-head">
-              <h4>Descripción y cifras clave</h4>
+        ${hasSummary ? `
+          <div class="human-card">
+            <div class="human-card-head">
+              <span class="human-eyebrow">En cristiano · Lo esencial</span>
               <span class="muted small">${esc(w.analysisDate || '—')}</span>
             </div>
-            <p class="drawer-desc-text">${esc(w.description || w.note || 'Sin descripción todavía. Pulsa Editar para completarla.')}</p>
-            <div class="drawer-meta-chips">
-              <span class="meta-chip">Objetivo entrada: <strong>${w.targetBuy ? `≤ ${fmtMoney(w.targetBuy, w.currency)}` : 'Sin definir'}</strong></span>
-              <span class="meta-chip">Próx. resultados: <strong>${esc(w.nextReview || '—')}</strong></span>
+            <p class="human-card-text">${esc(w.summary)}</p>
+            ${metaChipsHtml}
+          </div>
+        ` : ''}
+
+        <details class="forensic-details" ${hasSummary ? '' : 'open'}>
+          <summary class="forensic-summary">
+            <div class="forensic-summary-left">
+              <span class="forensic-badge">Análisis completo</span>
+              <span class="forensic-summary-title">Descripción del negocio · Tesis de compra · Tesis de venta y riesgos</span>
+            </div>
+            <span class="forensic-chev">▾</span>
+          </summary>
+
+          <div class="drawer-rows">
+            <div class="drawer-col col-desc">
+              <div class="drawer-col-head">
+                <h4>1. Descripción y cifras clave</h4>
+                <span class="muted small">${esc(w.analysisDate || '—')}</span>
+              </div>
+              <p class="drawer-desc-text">${esc(w.description || w.note || 'Sin descripción todavía. Pulsa Editar para completarla.')}</p>
+              ${!hasSummary ? metaChipsHtml : ''}
+            </div>
+
+            <div class="drawer-col col-buy">
+              <div class="drawer-col-head">
+                <h4>2. Tesis de compra (Por qué entraría)</h4>
+              </div>
+              <ul class="bullet-list">
+                ${buyList.map(t => `<li>${esc(t)}</li>`).join('') || '<li class="muted">Sin tesis de compra escrita todavía.</li>'}
+              </ul>
+            </div>
+
+            <div class="drawer-col col-sell">
+              <div class="drawer-col-head">
+                <h4>3. Tesis de venta y riesgos a vigilar</h4>
+              </div>
+              <ul class="bullet-list">
+                ${sellList.map(t => `<li>${esc(t)}</li>`).join('') || '<li class="muted">Sin criterios de venta o riesgos escritos todavía.</li>'}
+              </ul>
             </div>
           </div>
 
-          <div class="drawer-col col-buy">
-            <div class="drawer-col-head">
-              <h4>Tesis de compra (Por qué entraría)</h4>
-            </div>
-            <ul class="bullet-list">
-              ${buyList.map(t => `<li>${esc(t)}</li>`).join('') || '<li class="muted">Sin tesis de compra escrita todavía.</li>'}
-            </ul>
+          <div class="forensic-glossary-bar">
+            <span class="muted small">¿Alguna sigla técnica (OCF, CapEx, SBC, DSO, Leases…)?</span>
+            <button type="button" class="btn btn-ghost btn-xs" data-open-glossary>Abrir Traductor en cristiano →</button>
           </div>
-
-          <div class="drawer-col col-sell">
-            <div class="drawer-col-head">
-              <h4>Tesis de venta y riesgos a vigilar</h4>
-            </div>
-            <ul class="bullet-list">
-              ${sellList.map(t => `<li>${esc(t)}</li>`).join('') || '<li class="muted">Sin criterios de venta o riesgos escritos todavía.</li>'}
-            </ul>
-          </div>
-        </div>
+        </details>
 
         <div class="drawer-footer">
           <div class="btn-group">
@@ -1261,7 +1328,7 @@
               </div>
             </div>
 
-            <p class="pos-thesis-preview">${esc(w.description || w.note || 'Sin notas todavía.')}</p>
+            <p class="pos-thesis-preview">${esc(w.summary || w.description || w.note || 'Sin notas todavía.')}</p>
 
             <div class="pos-foot">
               <span>Malo ${w.scenarios?.pes ? fmtMoney(w.scenarios.pes, w.currency, 0) : '—'} · Bueno ${w.scenarios?.opt ? fmtMoney(w.scenarios.opt, w.currency, 0) : '—'}</span>
@@ -1729,9 +1796,19 @@
         <button type="button" class="close-btn" data-close-modal aria-label="Cerrar">✕</button>
       </div>
 
+      ${pos.summary ? `
+        <div class="human-card" style="margin-bottom:12px;">
+          <div class="human-card-head">
+            <span class="human-eyebrow">En cristiano · Lo esencial</span>
+            <button type="button" class="btn btn-ghost btn-xs" data-open-glossary>Traductor →</button>
+          </div>
+          <p class="human-card-text">${esc(pos.summary)}</p>
+        </div>
+      ` : ''}
+
       ${pos.description ? `
         <div class="detail-section">
-          <h4>Descripción del negocio</h4>
+          <h4>Descripción del negocio (forense)</h4>
           <p class="drawer-desc-text">${esc(pos.description)}</p>
         </div>
       ` : ''}
@@ -1819,7 +1896,7 @@
       shares: '', avgPrice: '', currentPrice: '',
       scenarios: { pes: '', base: '', opt: '' },
       analysisDate: fmtDateES(todayISO()), nextReview: '',
-      outsideMethod: false, description: '', thesis: [], antithesis: [], checks: [], sellNote: '', rule2Better: false
+      outsideMethod: false, summary: '', description: '', thesis: [], antithesis: [], checks: [], sellNote: '', rule2Better: false
     };
 
     const checksText = (p.checks || []).map(c => `${c.name} | ${c.current || ''} | ${c.rule || ''} | ${c.status || 'ok'}`).join('\n');
@@ -1871,7 +1948,11 @@
 
         <div class="form-stack">
           <label class="field">
-            <span>Descripción del negocio y cifras clave</span>
+            <span>En cristiano · Resumen sencillo (2 líneas sin tecnicismos)</span>
+            <textarea name="summary" rows="2" placeholder="Qué hace el negocio y qué es lo único importante que debes vigilar...">${esc(p.summary || '')}</textarea>
+          </label>
+          <label class="field">
+            <span>Descripción del negocio y cifras clave (análisis forense)</span>
             <textarea name="description" rows="3" placeholder="A qué se dedica, margen operativo, caja libre, deuda...">${esc(p.description || '')}</textarea>
           </label>
           <label class="field">
@@ -2025,7 +2106,7 @@
       ticker: '', name: '', sector: '', currency: 'USD',
       currentPrice: '', targetBuy: '', scenarios: { pes: '', base: '', opt: '' },
       analysisDate: fmtDateES(todayISO()), nextReview: '',
-      description: '', buyThesis: [], sellThesis: [], note: ''
+      description: '', summary: '', buyThesis: [], sellThesis: [], note: ''
     };
     const buyText = (w.buyThesis && w.buyThesis.length) ? w.buyThesis.join('\n') : (w.note || '');
     const sellText = (w.sellThesis && w.sellThesis.length) ? w.sellThesis.join('\n') : '';
@@ -2062,6 +2143,10 @@
           <label class="field"><span>Próx. resultados</span><input name="nextReview" value="${esc(w.nextReview || '')}" /></label>
         </div>
         <div class="form-stack">
+          <label class="field">
+            <span>En cristiano · Resumen sencillo (2 líneas sin tecnicismos)</span>
+            <textarea name="summary" rows="2" placeholder="Qué hace el negocio y por qué la tienes vigilada...">${esc(w.summary || '')}</textarea>
+          </label>
           <label class="field">
             <span>Descripción del negocio y cifras clave</span>
             <textarea name="description" rows="3" placeholder="Qué hace, margen operativo, FCF yield, deuda...">${esc(w.description || '')}</textarea>
@@ -2101,6 +2186,16 @@
   document.addEventListener('click', (e) => {
     const navBtn = e.target.closest('[data-view]');
     if (navBtn) { switchView(navBtn.dataset.view); return; }
+
+    if (e.target.closest('[data-open-glossary]')) {
+      closeModal();
+      switchView('sistema');
+      setTimeout(() => {
+        const el = document.getElementById('glossaryCard');
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 60);
+      return;
+    }
 
     const vtBtn = e.target.closest('[data-view-mode]');
     if (vtBtn) { setViewMode(vtBtn.dataset.viewMode); return; }
@@ -2305,6 +2400,7 @@
           shares: '', avgPrice: w.currentPrice, currentPrice: w.currentPrice,
           scenarios: deepClone(w.scenarios || { pes: null, base: null, opt: null }),
           analysisDate: w.analysisDate, nextReview: w.nextReview, outsideMethod: false,
+          summary: w.summary || '',
           description: w.description || '',
           thesis: (w.buyThesis && w.buyThesis.length) ? deepClone(w.buyThesis) : (w.note ? [w.note] : []),
           antithesis: (w.sellThesis && w.sellThesis.length) ? deepClone(w.sellThesis) : [],
@@ -2422,6 +2518,7 @@
         analysisDate: String(fd.get('analysisDate') || '').trim(),
         nextReview: String(fd.get('nextReview') || '').trim(),
         outsideMethod: fd.get('outsideMethod') === 'yes',
+        summary: String(fd.get('summary') || '').trim(),
         description: String(fd.get('description') || '').trim(),
         thesis: lines(fd.get('thesis')),
         antithesis: lines(fd.get('antithesis')),
@@ -2544,6 +2641,7 @@
         scenarios: { pes: toNumOrNull(fd.get('pes')), base: toNumOrNull(fd.get('base')), opt: toNumOrNull(fd.get('opt')) },
         analysisDate: String(fd.get('analysisDate') || '').trim(),
         nextReview: String(fd.get('nextReview') || '').trim(),
+        summary: String(fd.get('summary') || '').trim(),
         description: desc,
         buyThesis,
         sellThesis,
@@ -2585,6 +2683,22 @@
   // Calculator live update
   document.getElementById('calcPrice').addEventListener('input', renderCalc);
   document.getElementById('calcValue').addEventListener('input', renderCalc);
+
+  // Glossary live filter
+  const glSearchEl = document.getElementById('glossarySearch');
+  if (glSearchEl) {
+    glSearchEl.addEventListener('input', () => {
+      const q = glSearchEl.value.trim().toLowerCase();
+      let visible = 0;
+      document.querySelectorAll('#glossaryGrid .glossary-item').forEach(item => {
+        const match = !q || item.textContent.toLowerCase().includes(q);
+        item.classList.toggle('hidden', !match);
+        if (match) visible++;
+      });
+      const emptyEl = document.getElementById('glossaryEmpty');
+      if (emptyEl) emptyEl.classList.toggle('hidden', visible > 0);
+    });
+  }
 
   // Settings save
   document.getElementById('btnSaveSettings').addEventListener('click', () => {
