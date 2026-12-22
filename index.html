@@ -41,6 +41,7 @@
       <nav class="desktop-nav" aria-label="Navegación principal">
         <button type="button" class="nav-tab active" data-view="cartera">Cartera</button>
         <button type="button" class="nav-tab" data-view="watchlist">Watchlist</button>
+        <button type="button" class="nav-tab" data-view="calendario">Calendario <span class="nav-alert-dot hidden" id="navCalBadge"></span></button>
         <button type="button" class="nav-tab" data-view="diario">Diario</button>
         <button type="button" class="nav-tab" data-view="sistema">Sistema &amp; Sync</button>
       </nav>
@@ -59,6 +60,8 @@
         </div>
 
         <div id="kpiStrip" class="kpi-strip"></div>
+
+        <div id="calendarStrip" class="calendar-strip hidden" aria-label="Próximas revisiones"></div>
 
         <div class="search-bar-wrap">
           <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>
@@ -134,7 +137,32 @@
         <div id="watchlistContainer"></div>
       </section>
 
-      <!-- VIEW 3: DIARIO -->
+      <!-- VIEW 3: CALENDARIO -->
+      <section id="view-calendario" class="view" aria-label="Calendario de resultados y revisiones">
+        <div class="section-head">
+          <div>
+            <span class="eyebrow">ALERTAS · RESULTADOS Y REEVALUACIÓN</span>
+            <h2 class="serif-title">Calendario de revisiones</h2>
+            <p class="muted">Generado automáticamente desde la fecha de próxima revisión de tus fichas. Toca cualquier cita para abrir su tesis y semáforo.</p>
+          </div>
+          <button type="button" id="btnExportAllIcs" class="btn btn-primary btn-sm">↓ Exportar .ics (Móvil)</button>
+        </div>
+
+        <div id="calendarSummary" class="cal-summary"></div>
+
+        <div class="toolbar">
+          <div class="filter-pills" id="calendarFilters">
+            <button type="button" class="pill active" data-cfilter="cartera">Solo Cartera</button>
+            <button type="button" class="pill" data-cfilter="all">Cartera + Watchlist</button>
+            <button type="button" class="pill" data-cfilter="watchlist">Solo Watchlist</button>
+          </div>
+          <p class="muted small" id="calendarHint"></p>
+        </div>
+
+        <div id="calendarTimeline" class="cal-timeline"></div>
+      </section>
+
+      <!-- VIEW 4: DIARIO -->
       <section id="view-diario" class="view" aria-label="Diario cronológico">
         <div class="section-head">
           <div>
@@ -294,6 +322,13 @@
       <button type="button" class="bnav-item" data-view="watchlist">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>
         <span>Watchlist</span>
+      </button>
+      <button type="button" class="bnav-item" data-view="calendario">
+        <span class="bnav-icon-wrap">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+          <span class="nav-alert-dot hidden" id="bnavCalBadge"></span>
+        </span>
+        <span>Calendario</span>
       </button>
       <button type="button" class="bnav-item" data-view="diario">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>

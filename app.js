@@ -29,6 +29,7 @@
   let portfolioFilter = 'all';
   let watchFilter = 'all';
   let journalFilter = 'all';
+  let calendarFilter = 'cartera';
   let portfolioSearch = '';
   let watchSearch = '';
   let portfolioSort = { key: 'weight', dir: 'desc' };
@@ -91,6 +92,251 @@
     let yr = parseInt(m[3], 10);
     if (yr < 100) yr += 2000;
     return yr * 10000 + mon * 100 + day;
+  }
+
+  // Parse Spanish or ISO review dates for the Calendar view & ICS export
+  const MONTHS_ES_FULL = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+  const MONTHS_ES_SHORT = ['ENE','FEB','MAR','ABR','MAY','JUN','JUL','AGO','SEP','OCT','NOV','DIC'];
+
+  function parseReviewDate(str) {
+    if (!str) return null;
+    const raw = String(str).trim();
+    // 1) ISO YYYY-MM-DD
+    const isoM = raw.match(/(\d{4})-(\d{2})-(\d{2})/);
+    if (isoM) {
+      const year = parseInt(isoM[1], 10);
+      const month = parseInt(isoM[2], 10);
+      const day = parseInt(isoM[3], 10);
+      if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+        return { year, month, day, approximate: false, date: new Date(year, month - 1, day) };
+      }
+    }
+    // 2) Spanish: "27-ene-2027", "17 feb 2027", "feb-2027", "mar-27"
+    const monthsMap = { ene: 1, enero: 1, feb: 2, febrero: 2, mar: 3, marzo: 3, abr: 4, abril: 4, may: 5, mayo: 5, jun: 6, junio: 6, jul: 7, julio: 7, ago: 8, agosto: 8, sep: 9, sept: 9, septiembre: 9, oct: 10, octubre: 10, nov: 11, noviembre: 11, dic: 12, diciembre: 12 };
+    const re = /(?:(\d{1,2})[-\s/]+)?(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre|sept|ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic)(?:\.?)[-\s/]+(\d{2,4})/i;
+    const m = raw.match(re);
+    if (!m) return null;
+    const hasDay = Boolean(m[1]);
+    const mon = monthsMap[m[2].toLowerCase()];
+    if (!mon) return null;
+    let yr = parseInt(m[3], 10);
+    if (yr < 100) yr += 2000;
+    const day = hasDay ? parseInt(m[1], 10) : 15;
+    if (day < 1 || day > 31) return null;
+    return { year: yr, month: mon, day, approximate: !hasDay, date: new Date(yr, mon - 1, day) };
+  }
+
+  function classifyReviewTiming(parsed) {
+    if (!parsed) return { urgency: 'none', diffDays: 99999, label: 'Sin fecha' };
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const MS_DAY = 86400000;
+
+    if (parsed.approximate) {
+      const endOfMonth = new Date(parsed.year, parsed.month, 0);
+      const startOfMonth = new Date(parsed.year, parsed.month - 1, 1);
+      if (endOfMonth < today) {
+        const monthsLate = (today.getFullYear() - parsed.year) * 12 + (today.getMonth() + 1 - parsed.month);
+        return { urgency: 'overdue', diffDays: Math.round((endOfMonth - today) / MS_DAY), label: monthsLate <= 1 ? 'Mes pasado' : `Hace ${monthsLate} meses` };
+      }
+      if (startOfMonth <= today && today <= endOfMonth) {
+        return { urgency: 'soon', diffDays: 0, label: 'Este mes' };
+      }
+      const diffStart = Math.round((startOfMonth - today) / MS_DAY);
+      return {
+        urgency: diffStart <= 7 ? 'soon' : (diffStart <= 30 ? 'upcoming' : 'later'),
+        diffDays: Math.round((parsed.date - today) / MS_DAY),
+        label: diffStart <= 30 ? `En ~${diffStart} d` : `${MONTHS_ES_SHORT[parsed.month - 1].toLowerCase()} ${parsed.year}`
+      };
+    }
+
+    const diffDays = Math.round((parsed.date - today) / MS_DAY);
+    if (diffDays < 0) {
+      const absD = Math.abs(diffDays);
+      return { urgency: 'overdue', diffDays, label: absD === 1 ? 'Vencida ayer' : `Vencida hace ${absD} d` };
+    }
+    if (diffDays === 0) return { urgency: 'soon', diffDays: 0, label: '¡Hoy!' };
+    if (diffDays === 1) return { urgency: 'soon', diffDays: 1, label: '¡Mañana!' };
+    if (diffDays <= 7) return { urgency: 'soon', diffDays, label: `En ${diffDays} días` };
+    if (diffDays <= 30) return { urgency: 'upcoming', diffDays, label: `En ${diffDays} días` };
+    return { urgency: 'later', diffDays, label: `En ${diffDays} días` };
+  }
+
+  function buildCalendarEvents(scope = 'all') {
+    const dated = [];
+    const undated = [];
+
+    if (scope === 'cartera' || scope === 'all') {
+      state.positions.forEach(p => {
+        const parsed = parseReviewDate(p.nextReview);
+        const timing = classifyReviewTiming(parsed);
+        const warnCount = (p.checks || []).filter(c => c.status === 'warn').length;
+        const badCount = (p.checks || []).filter(c => c.status === 'bad').length;
+        const ev = evaluatePosition(p);
+        const item = {
+          uid: `pos-${p.id}`,
+          source: 'cartera',
+          id: p.id,
+          ticker: p.ticker,
+          name: p.name,
+          sector: p.sector,
+          currency: p.currency,
+          currentPrice: p.currentPrice,
+          scenarios: p.scenarios || {},
+          nextReview: p.nextReview || '',
+          sellNote: p.sellNote || '',
+          checks: p.checks || [],
+          warnCount,
+          badCount,
+          evalObj: ev,
+          parsed,
+          timing,
+          sortKey: parsed ? (parsed.year * 10000 + parsed.month * 100 + (parsed.approximate ? 28 : parsed.day)) : 99999999,
+        };
+        if (parsed) dated.push(item);
+        else undated.push(item);
+      });
+    }
+
+    if (scope === 'watchlist' || scope === 'all') {
+      state.watchlist.forEach(w => {
+        const parsed = parseReviewDate(w.nextReview);
+        const timing = classifyReviewTiming(parsed);
+        const ev = evaluateWatch(w);
+        const item = {
+          uid: `wl-${w.id}`,
+          source: 'watchlist',
+          id: w.id,
+          ticker: w.ticker,
+          name: w.name,
+          sector: w.sector,
+          currency: w.currency,
+          currentPrice: w.currentPrice,
+          scenarios: w.scenarios || {},
+          nextReview: w.nextReview || '',
+          sellNote: w.note || (w.sellThesis && w.sellThesis[0]) || '',
+          checks: [],
+          warnCount: 0,
+          badCount: 0,
+          evalObj: ev,
+          parsed,
+          timing,
+          sortKey: parsed ? (parsed.year * 10000 + parsed.month * 100 + (parsed.approximate ? 28 : parsed.day)) : 99999999,
+        };
+        if (parsed) dated.push(item);
+        else undated.push(item);
+      });
+    }
+
+    dated.sort((a, b) => a.sortKey - b.sortKey || (a.source === 'cartera' ? -1 : 1) || a.ticker.localeCompare(b.ticker));
+    return { dated, undated };
+  }
+
+  function escapeIcsText(s) {
+    return String(s || '')
+      .replace(/\\/g, '\\\\')
+      .replace(/\r?\n/g, '\\n')
+      .replace(/;/g, '\\;')
+      .replace(/,/g, '\\,');
+  }
+
+  function pad2(n) { return String(n).padStart(2, '0'); }
+
+  function downloadIcs(events, filename) {
+    const valid = events.filter(ev => ev.parsed);
+    if (!valid.length) {
+      showToast('No hay fechas concretas para exportar');
+      return;
+    }
+    const now = new Date();
+    const dtStamp = `${now.getUTCFullYear()}${pad2(now.getUTCMonth() + 1)}${pad2(now.getUTCDate())}T${pad2(now.getUTCHours())}${pad2(now.getUTCMinutes())}${pad2(now.getUTCSeconds())}Z`;
+
+    const lines = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//Mi Diario de Inversion//Alertas Resultados//ES',
+      'CALSCALE:GREGORIAN',
+      'METHOD:PUBLISH',
+      'X-WR-CALNAME:Diario de Inversion - Revisiones'
+    ];
+
+    valid.forEach(ev => {
+      const startDay = ev.parsed.approximate ? 1 : ev.parsed.day;
+      const startDate = new Date(ev.parsed.year, ev.parsed.month - 1, startDay);
+      const endDate = new Date(ev.parsed.year, ev.parsed.month - 1, startDay + 1);
+      const dtStart = `${startDate.getFullYear()}${pad2(startDate.getMonth() + 1)}${pad2(startDate.getDate())}`;
+      const dtEnd = `${endDate.getFullYear()}${pad2(endDate.getMonth() + 1)}${pad2(endDate.getDate())}`;
+
+      const tag = ev.source === 'cartera' ? 'CARTERA' : 'WATCHLIST';
+      const summary = `[${tag}] Revisar ${ev.ticker} — ${ev.name}`;
+      const descParts = [
+        `Cita: ${ev.nextReview}`,
+        ev.parsed.approximate ? 'Nota: fecha aproximada de mes — confirmar día exacto de publicación.' : '',
+        ev.scenarios && ev.scenarios.base ? `Escenarios: Malo ${fmtMoney(ev.scenarios.pes, ev.currency)} / Base ${fmtMoney(ev.scenarios.base, ev.currency)} / Bueno ${fmtMoney(ev.scenarios.opt, ev.currency)}` : '',
+        ev.checks && ev.checks.length ? `Semáforo a vigilar: ${ev.checks.map(c => `${c.name} (${c.status.toUpperCase()})`).join(' | ')}` : '',
+        ev.sellNote ? `Plan: ${ev.sellNote}` : ''
+      ].filter(Boolean);
+
+      lines.push(
+        'BEGIN:VEVENT',
+        `UID:${ev.uid}-${dtStart}@diario-inversion`,
+        `DTSTAMP:${dtStamp}`,
+        `DTSTART;VALUE=DATE:${dtStart}`,
+        `DTEND;VALUE=DATE:${dtEnd}`,
+        `SUMMARY:${escapeIcsText(summary)}`,
+        `DESCRIPTION:${escapeIcsText(descParts.join('\n'))}`,
+        'BEGIN:VALARM',
+        'ACTION:DISPLAY',
+        'TRIGGER:-P1D',
+        `DESCRIPTION:${escapeIcsText(`Mañana toca revisar ${ev.ticker} (${ev.nextReview})`)}`,
+        'END:VALARM',
+        'END:VEVENT'
+      );
+    });
+
+    lines.push('END:VCALENDAR');
+    const blob = new Blob([lines.join('\r\n') + '\r\n'], { type: 'text/calendar;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast(valid.length === 1 ? `Alerta .ics de ${valid[0].ticker} descargada` : `${valid.length} alertas descargadas (.ics)`);
+  }
+
+  function jumpToCalendarItem(source, id) {
+    if (source === 'cartera') {
+      portfolioFilter = 'all';
+      portfolioSearch = '';
+      const s = document.getElementById('portfolioSearch');
+      const clr = document.getElementById('portfolioSearchClear');
+      if (s) s.value = '';
+      if (clr) clr.classList.add('hidden');
+      document.querySelectorAll('#portfolioFilters .pill').forEach(b => b.classList.toggle('active', b.dataset.filter === 'all'));
+      expandedPosIds.add(id);
+      switchView('cartera');
+      renderPositions();
+      setTimeout(() => {
+        const el = document.querySelector(`[data-pos-item="${CSS.escape(id)}"]`);
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 60);
+    } else {
+      watchFilter = 'all';
+      watchSearch = '';
+      const s = document.getElementById('watchSearch');
+      const clr = document.getElementById('watchSearchClear');
+      if (s) s.value = '';
+      if (clr) clr.classList.add('hidden');
+      document.querySelectorAll('#watchFilters .pill').forEach(b => b.classList.toggle('active', b.dataset.wfilter === 'all'));
+      expandedWatchIds.add(id);
+      switchView('watchlist');
+      renderWatchlist();
+      setTimeout(() => {
+        const el = document.querySelector(`[data-watch-item="${CSS.escape(id)}"]`);
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 60);
+    }
   }
   function shortTickerBadge(t) {
     const clean = String(t || '').replace(/[^A-Z0-9.-]/gi, '').toUpperCase();
@@ -1205,12 +1451,215 @@
     `;
   }
 
+  function renderCalendarStrip() {
+    const strip = document.getElementById('calendarStrip');
+    const navBadge = document.getElementById('navCalBadge');
+    const bnavBadge = document.getElementById('bnavCalBadge');
+    const { dated } = buildCalendarEvents('cartera');
+
+    const overdueCount = dated.filter(e => e.timing.urgency === 'overdue').length;
+    const soonCount = dated.filter(e => e.timing.urgency === 'soon').length;
+    const alertCount = overdueCount + soonCount;
+
+    [navBadge, bnavBadge].forEach(b => {
+      if (!b) return;
+      b.classList.toggle('hidden', alertCount === 0);
+      b.classList.toggle('is-overdue', overdueCount > 0);
+      b.textContent = alertCount > 0 ? String(alertCount) : '';
+    });
+
+    if (!strip) return;
+    if (!dated.length) {
+      strip.classList.add('hidden');
+      strip.innerHTML = '';
+      return;
+    }
+
+    strip.classList.remove('hidden', 'is-soon', 'is-overdue');
+    if (overdueCount > 0) strip.classList.add('is-overdue');
+    else if (soonCount > 0) strip.classList.add('is-soon');
+
+    const topEvents = dated.slice(0, 3);
+    const labelText = overdueCount > 0
+      ? `${overdueCount} revisión${overdueCount > 1 ? 'es' : ''} vencida${overdueCount > 1 ? 's' : ''}`
+      : (soonCount > 0 ? 'Revisión esta semana' : 'Próximas revisiones');
+
+    strip.innerHTML = `
+      <div class="cal-strip-left">
+        <span class="cal-strip-label">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+          <span>${esc(labelText)}</span>
+        </span>
+        <div class="cal-strip-chips">
+          ${topEvents.map(ev => {
+            const cls = ev.timing.urgency === 'overdue' ? 'is-overdue' : (ev.timing.urgency === 'soon' ? 'is-soon' : '');
+            const dateStr = ev.parsed.approximate
+              ? `${MONTHS_ES_SHORT[ev.parsed.month - 1].toLowerCase()} ${String(ev.parsed.year).slice(-2)}`
+              : `${ev.parsed.day} ${MONTHS_ES_SHORT[ev.parsed.month - 1].toLowerCase()}`;
+            return `
+              <button type="button" class="cal-chip ${cls}" data-cal-jump="cartera:${esc(ev.id)}" title="${esc(ev.name)} · ${esc(ev.nextReview)}">
+                <strong>${esc(ev.ticker)}</strong>
+                <span>${esc(dateStr)}</span>
+                <span class="cal-chip-days">· ${esc(ev.timing.label)}</span>
+              </button>`;
+          }).join('')}
+        </div>
+      </div>
+      <div class="cal-strip-actions">
+        <button type="button" class="btn btn-ghost btn-xs" data-cal-ics-cartera title="Descargar alertas de cartera (.ics)">↓ .ics</button>
+        <button type="button" class="btn btn-secondary btn-xs" data-view="calendario">Calendario (${dated.length}) →</button>
+      </div>
+    `;
+  }
+
+  function renderCalendar() {
+    renderCalendarStrip();
+    const sumEl = document.getElementById('calendarSummary');
+    const listEl = document.getElementById('calendarTimeline');
+    const hintEl = document.getElementById('calendarHint');
+    if (!sumEl || !listEl) return;
+
+    const { dated, undated } = buildCalendarEvents(calendarFilter);
+    const portfolioEvents = buildCalendarEvents('cartera').dated;
+
+    const nextPort = portfolioEvents.find(e => e.timing.urgency !== 'overdue') || portfolioEvents[0] || null;
+    const within30 = dated.filter(e => e.timing.diffDays >= 0 && e.timing.diffDays <= 30).length;
+    const overdue = dated.filter(e => e.timing.urgency === 'overdue').length;
+
+    sumEl.innerHTML = `
+      <div class="cal-sum-card">
+        <div class="cal-sum-lbl">Próxima cita (Cartera)</div>
+        <div class="cal-sum-val">${nextPort ? esc(nextPort.ticker) : '—'}</div>
+        <div class="cal-sum-sub">${nextPort ? `${esc(nextPort.nextReview)} · ${esc(nextPort.timing.label)}` : 'Sin fechas en cartera'}</div>
+      </div>
+      <div class="cal-sum-card">
+        <div class="cal-sum-lbl">En los próximos 30 días</div>
+        <div class="cal-sum-val ${within30 > 0 ? 'warn' : ''}">${within30}</div>
+        <div class="cal-sum-sub">${calendarFilter === 'cartera' ? 'Empresas de tu cartera' : (calendarFilter === 'watchlist' ? 'Empresas vigiladas' : 'Cartera + Watchlist')}</div>
+      </div>
+      <div class="cal-sum-card">
+        <div class="cal-sum-lbl">Vencidas / por revisar</div>
+        <div class="cal-sum-val ${overdue > 0 ? 'bad' : ''}">${overdue}</div>
+        <div class="cal-sum-sub">${overdue > 0 ? 'Actualiza la fecha tras revisar' : 'Todo al día'}</div>
+      </div>
+    `;
+
+    if (hintEl) {
+      hintEl.textContent = `${dated.length} fecha${dated.length === 1 ? '' : 's'} programada${dated.length === 1 ? '' : 's'}${undated.length ? ` · ${undated.length} sin fecha` : ''}`;
+    }
+
+    if (!dated.length && !undated.length) {
+      listEl.innerHTML = `
+        <div class="empty-state">
+          <h3>Sin revisiones programadas</h3>
+          <p class="muted">Cuando añadas empresas con fecha en «Próxima revisión» (ej. <code>17-mar-2027</code>), aparecerán aquí ordenadas automáticamente.</p>
+        </div>`;
+      return;
+    }
+
+    // Group overdue first, then by YYYY-MM
+    const overdueList = dated.filter(e => e.timing.urgency === 'overdue');
+    const upcomingList = dated.filter(e => e.timing.urgency !== 'overdue');
+
+    const groups = [];
+    if (overdueList.length) {
+      groups.push({ key: 'overdue', title: 'Vencidas · Revisar ya', isOverdue: true, items: overdueList });
+    }
+    const monthMap = new Map();
+    upcomingList.forEach(ev => {
+      const k = `${ev.parsed.year}-${pad2(ev.parsed.month)}`;
+      if (!monthMap.has(k)) {
+        monthMap.set(k, { key: k, title: `${MONTHS_ES_FULL[ev.parsed.month - 1]} ${ev.parsed.year}`, isOverdue: false, items: [] });
+      }
+      monthMap.get(k).items.push(ev);
+    });
+    monthMap.forEach(g => groups.push(g));
+
+    const renderEventRow = (ev) => {
+      const urg = ev.timing.urgency;
+      const boxCls = urg === 'overdue' ? 'is-overdue' : (urg === 'soon' ? 'is-soon' : '');
+      const pillCls = urg === 'overdue' ? 'badge-bad' : (urg === 'soon' ? 'badge-warn' : (urg === 'upcoming' ? 'badge-gold' : 'badge-neutral'));
+      const sourceBadge = ev.source === 'cartera'
+        ? '<span class="badge badge-ok">Cartera</span>'
+        : '<span class="badge badge-neutral">Watchlist</span>';
+
+      const base = ev.scenarios && ev.scenarios.base;
+      const marginBase = (base && ev.currentPrice > 0) ? ((base / ev.currentPrice) - 1) * 100 : null;
+      const healthBits = [];
+      if (ev.badCount > 0) healthBits.push(`<span class="text-bad"><strong>${ev.badCount} ROTA</strong></span>`);
+      if (ev.warnCount > 0) healthBits.push(`<span class="text-warn"><strong>${ev.warnCount} VIGILAR</strong></span>`);
+      if (ev.source === 'cartera' && ev.checks.length && ev.badCount === 0 && ev.warnCount === 0) {
+        healthBits.push('<span class="text-ok">Semáforo OK</span>');
+      }
+      if (marginBase !== null) {
+        healthBits.push(`Base ${fmtMoney(base, ev.currency)} (${fmtPct(marginBase, 0)})`);
+      }
+
+      const dayLine = ev.parsed.approximate
+        ? `<span class="cal-date-day approx">${MONTHS_ES_SHORT[ev.parsed.month - 1]}</span><span class="cal-date-mon">${ev.parsed.year}</span>`
+        : `<span class="cal-date-day">${ev.parsed.day}</span><span class="cal-date-mon">${MONTHS_ES_SHORT[ev.parsed.month - 1]} ${String(ev.parsed.year).slice(-2)}</span>`;
+
+      const editAttr = ev.source === 'cartera' ? `data-edit-pos="${esc(ev.id)}"` : `data-open-watch="${esc(ev.id)}"`;
+
+      return `
+        <div class="cal-event-row">
+          <div class="cal-date-box ${boxCls}">${dayLine}</div>
+          <div class="cal-event-main">
+            <div class="cal-event-top">
+              <span class="cal-event-ticker">${esc(ev.ticker)}</span>
+              <span class="cal-event-name">${esc(ev.name)}</span>
+              ${sourceBadge}
+            </div>
+            <div class="cal-event-note"><strong>${esc(ev.nextReview)}</strong>${ev.parsed.approximate ? ' <span class="muted small">(fecha aproximada de mes)</span>' : ''}</div>
+            <div class="cal-event-meta">
+              ${ev.sector ? `<span>${esc(ev.sector)}</span>` : ''}
+              ${healthBits.length ? `<span>·</span><span>${healthBits.join(' · ')}</span>` : ''}
+            </div>
+          </div>
+          <div class="cal-event-actions">
+            <span class="badge ${pillCls}">${esc(ev.timing.label)}</span>
+            <div class="cal-event-btns">
+              <button type="button" class="btn btn-secondary btn-xs" data-cal-jump="${ev.source}:${esc(ev.id)}">Abrir ficha</button>
+              <button type="button" class="btn btn-ghost btn-xs" ${editAttr}>Fecha</button>
+              <button type="button" class="btn btn-ghost btn-xs" data-cal-ics-one="${ev.source}:${esc(ev.id)}" title="Descargar recordatorio .ics para calendario del móvil">↓ .ics</button>
+            </div>
+          </div>
+        </div>`;
+    };
+
+    let html = groups.map(g => `
+      <section class="cal-group ${g.isOverdue ? 'is-overdue-group' : ''}">
+        <div class="cal-group-head">
+          <h3 class="cal-group-title">${esc(g.title)}</h3>
+          <span class="badge ${g.isOverdue ? 'badge-bad' : 'badge-neutral'}">${g.items.length} cita${g.items.length === 1 ? '' : 's'}</span>
+        </div>
+        ${g.items.map(renderEventRow).join('')}
+      </section>
+    `).join('');
+
+    if (undated.length) {
+      html += `
+        <div class="cal-undated">
+          <div class="cal-undated-head">Sin fecha concreta de calendario (${undated.length})</div>
+          <div class="cal-undated-list">
+            ${undated.map(u => {
+              const editAttr = u.source === 'cartera' ? `data-edit-pos="${esc(u.id)}"` : `data-open-watch="${esc(u.id)}"`;
+              return `<button type="button" class="cal-chip" ${editAttr}><strong>${esc(u.ticker)}</strong> <span>${esc(u.nextReview || 'Añadir fecha')}</span></button>`;
+            }).join('')}
+          </div>
+        </div>`;
+    }
+
+    listEl.innerHTML = html;
+  }
+
   function renderAll() {
     document.querySelectorAll('.view-toggle .vt-btn').forEach(btn => {
       btn.classList.toggle('active', btn.dataset.viewMode === viewMode);
     });
     renderPositions();
     renderWatchlist();
+    renderCalendar();
     renderJournal();
     renderSettings();
   }
@@ -1680,6 +2129,35 @@
       return;
     }
 
+    const cFilterBtn = e.target.closest('[data-cfilter]');
+    if (cFilterBtn) {
+      calendarFilter = cFilterBtn.dataset.cfilter;
+      document.querySelectorAll('#calendarFilters .pill').forEach(b => b.classList.toggle('active', b === cFilterBtn));
+      renderCalendar();
+      return;
+    }
+
+    const calJump = e.target.closest('[data-cal-jump]');
+    if (calJump) {
+      const [src, targetId] = calJump.dataset.calJump.split(':');
+      jumpToCalendarItem(src, targetId);
+      return;
+    }
+
+    const calIcsOne = e.target.closest('[data-cal-ics-one]');
+    if (calIcsOne) {
+      const [src, targetId] = calIcsOne.dataset.calIcsOne.split(':');
+      const found = buildCalendarEvents(src).dated.find(ev => ev.id === targetId);
+      if (found) downloadIcs([found], `revision-${found.ticker.toLowerCase()}.ics`);
+      return;
+    }
+
+    if (e.target.closest('[data-cal-ics-cartera]')) {
+      const evs = buildCalendarEvents('cartera').dated;
+      downloadIcs(evs, `diario-inversion-cartera-${todayISO()}.ics`);
+      return;
+    }
+
     // Table column sorting
     const sortBtn = e.target.closest('[data-sort-table]');
     if (sortBtn) {
@@ -1718,6 +2196,7 @@
         pos.checks[Number(idxStr)].status = order[(order.indexOf(cur) + 1) % 3];
         saveState();
         renderPositions();
+        renderCalendar();
       }
       return;
     }
@@ -1732,6 +2211,7 @@
         pos.checks[Number(idxStr)].status = order[(order.indexOf(cur) + 1) % 3];
         saveState();
         renderPositions();
+        renderCalendar();
         openPositionDetail(pid);
       }
       return;
@@ -1807,6 +2287,7 @@
         saveState();
         closeModal();
         renderWatchlist();
+        renderCalendar();
         showToast('Eliminada de la watchlist');
       }
       return;
@@ -2077,6 +2558,7 @@
       saveState();
       closeModal();
       renderWatchlist();
+      renderCalendar();
       showToast(`${obj.ticker} guardada en Watchlist`);
     }
   });
@@ -2091,6 +2573,10 @@
   document.getElementById('btnUpdateWatchPrices').addEventListener('click', () => openBulkPriceModal('watchlist'));
   document.getElementById('btnAddWatch').addEventListener('click', () => openWatchModal());
   document.getElementById('btnAddEntry').addEventListener('click', () => openJournalModal());
+  document.getElementById('btnExportAllIcs').addEventListener('click', () => {
+    const evs = buildCalendarEvents(calendarFilter).dated;
+    downloadIcs(evs, `diario-inversion-${calendarFilter}-${todayISO()}.ics`);
+  });
   document.getElementById('btnSyncPill').addEventListener('click', () => {
     if (syncCfg.token && syncCfg.gistId) pullFromGist(false);
     else switchView('sistema');
